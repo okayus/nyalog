@@ -169,6 +169,15 @@ export const DueItemSchema = z.object({
 });
 export type DueItem = z.infer<typeof DueItemSchema>;
 
+// GET /api/tasks/:id/history の窓。to 以前の予定日を新しい順に limit 日ぶん返す。
+export const MAX_HISTORY_LIMIT = 100;
+
+export const TaskHistoryQuerySchema = z.object({
+  to: DateOnly,
+  limit: z.coerce.number().int().min(1).max(MAX_HISTORY_LIMIT),
+});
+export type TaskHistoryQuery = z.infer<typeof TaskHistoryQuerySchema>;
+
 export const CreateCompletionSchema = z.object({
   catId: CatId,
   dueDate: DateOnly,
@@ -306,6 +315,21 @@ export function parseDueRange(input: {
   return ok(r.data);
 }
 
+export function parseTaskHistoryQuery(input: {
+  to: string | undefined;
+  limit: string | undefined;
+}): Result<TaskHistoryQuery, CatTaskError> {
+  const r = TaskHistoryQuerySchema.safeParse(input);
+  if (!r.success) {
+    return err({
+      type: "validation_error",
+      message: "Invalid history query",
+      issues: r.error.issues,
+    });
+  }
+  return ok(r.data);
+}
+
 export function parseCreateCompletion(input: unknown): Result<CreateCompletionInput, CatTaskError> {
   const r = CreateCompletionSchema.safeParse(input);
   if (!r.success) {
@@ -322,6 +346,10 @@ export function parseCreateCompletion(input: unknown): Result<CreateCompletionIn
 
 function dateOnlyToUtcEpoch(d: DateOnly): number {
   return Date.parse(`${d}T00:00:00Z`);
+}
+
+function utcEpochToDateOnly(ms: number): DateOnly {
+  return new Date(ms).toISOString().slice(0, 10) as DateOnly;
 }
 
 function dayDiff(a: DateOnly, b: DateOnly): number {
@@ -375,8 +403,64 @@ export function enumerateDueDates(
   if (fromMs > toMs) return [];
   const result: DateOnly[] = [];
   for (let t = fromMs; t <= toMs; t += 86_400_000) {
-    const d = new Date(t).toISOString().slice(0, 10) as DateOnly;
+    const d = utcEpochToDateOnly(t);
     if (isDueOn(task, d)) result.push(d);
   }
   return result;
+}
+
+// --- History ---
+
+export type HistoryWindow = {
+  dueDates: DateOnly[];
+  // 次のページの to。null なら開始日まで読んだ。
+  nextTo: DateOnly | null;
+};
+
+// to 以前の予定日を新しい順に limit 件。
+// 開始日はどの recurrence でも予定日なので、最も古い予定日が開始日より後なら続きがある。
+export function historyWindow(task: TaskSchedule, to: DateOnly, limit: number): HistoryWindow {
+  const startMs = dateOnlyToUtcEpoch(task.startDate);
+  const dueDates: DateOnly[] = [];
+  for (let t = dateOnlyToUtcEpoch(to); t >= startMs && dueDates.length < limit; t -= 86_400_000) {
+    const d = utcEpochToDateOnly(t);
+    if (isDueOn(task, d)) dueDates.push(d);
+  }
+  const oldest = dueDates.at(-1);
+  const nextTo =
+    oldest !== undefined && oldest > task.startDate
+      ? utcEpochToDateOnly(dateOnlyToUtcEpoch(oldest) - 86_400_000)
+      : null;
+  return { dueDates, nextTo };
+}
+
+export type TaskHistoryEntry = {
+  dueDate: DateOnly;
+  catId: CatId;
+  completion: TaskCompletion | null;
+};
+
+// (予定日 × 対象の猫) に完了を重ね、予定日の新しい順に並べる。
+// 対象から外した猫の完了は cat_task_cats に無くても残るので、予定に無い完了も落とさない。
+export function buildTaskHistory(
+  dueDates: readonly DateOnly[],
+  catIds: readonly CatId[],
+  completions: readonly TaskCompletion[],
+): TaskHistoryEntry[] {
+  const key = (dueDate: DateOnly, catId: CatId) => `${dueDate}|${catId}`;
+  const rest = new Map(completions.map((c) => [key(c.dueDate, c.catId), c]));
+  const scheduled = dueDates.flatMap((dueDate) =>
+    catIds.map((catId) => {
+      const k = key(dueDate, catId);
+      const completion = rest.get(k) ?? null;
+      rest.delete(k);
+      return { dueDate, catId, completion };
+    }),
+  );
+  const unscheduled = [...rest.values()].map((completion) => ({
+    dueDate: completion.dueDate,
+    catId: completion.catId,
+    completion,
+  }));
+  return [...scheduled, ...unscheduled].sort((a, b) => b.dueDate.localeCompare(a.dueDate));
 }

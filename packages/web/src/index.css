@@ -1079,6 +1079,7 @@
   }
 
   .task-today-list,
+  .task-history-list,
   .task-list {
     list-style: none;
     padding: 0;
@@ -1086,7 +1087,8 @@
     gap: var(--space-3);
   }
 
-  .task-today-list {
+  .task-today-list,
+  .task-history-list {
     gap: var(--space-2);
   }
 
@@ -1123,7 +1125,7 @@
     justify-content: flex-end;
   }
 
-  .task-today-list > .task-card {
+  :is(.task-today-list, .task-history-list) > .task-card {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1162,6 +1164,16 @@
   .task-cat-chip > label > small {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  .task-history-list {
+    margin-block-end: var(--space-3);
+  }
+
+  /* 履歴は大半が完了なので、取り消し線を付けず、未チェックのほうを破線の空き枠にして目立たせる。 */
+  .task-history-list .task-cat-chip:has(input:not(:checked)) {
+    border-style: dashed;
+    background: var(--color-surface);
   }
 
   .task-form {

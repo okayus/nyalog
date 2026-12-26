@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
+import type { CatId } from "../cat";
 import {
   type DateOnly,
+  type TaskCompletion,
+  buildTaskHistory,
   enumerateDueDates,
+  historyWindow,
   isDueOn,
   parseCreateCatTask,
   parseUpdateCatTask,
@@ -9,6 +13,7 @@ import {
   parseDateOnly,
   parseDueRange,
   parseCatTaskId,
+  parseTaskHistoryQuery,
   recurrenceToColumns,
   rowToRecurrence,
 } from "../cat-task";
@@ -182,6 +187,87 @@ describe("enumerateDueDates", () => {
       { from: d("2026-05-01"), to: d("2026-05-07") },
     );
     expect(dates).toEqual(["2026-05-01", "2026-05-02", "2026-05-03"]);
+  });
+});
+
+describe("historyWindow", () => {
+  const every3 = {
+    recurrence: { type: "interval_days" as const, days: 3 },
+    startDate: d("2026-05-01"),
+    endDate: null,
+  };
+
+  test("to 以前の予定日を新しい順に limit 件。nextTo から続きを重なりなく読める", () => {
+    const first = historyWindow(every3, d("2026-05-12"), 2);
+    expect(first).toEqual({ dueDates: ["2026-05-10", "2026-05-07"], nextTo: "2026-05-06" });
+    const second = historyWindow(every3, d("2026-05-06"), 2);
+    expect(second).toEqual({ dueDates: ["2026-05-04", "2026-05-01"], nextTo: null });
+  });
+
+  test("limit に届かないまま開始日に着いたら nextTo は null", () => {
+    expect(historyWindow(every3, d("2026-05-05"), 30)).toEqual({
+      dueDates: ["2026-05-04", "2026-05-01"],
+      nextTo: null,
+    });
+  });
+
+  test("終了日より後は数えない", () => {
+    const ended = { ...every3, endDate: d("2026-05-05") };
+    expect(historyWindow(ended, d("2026-12-31"), 30).dueDates).toEqual([
+      "2026-05-04",
+      "2026-05-01",
+    ]);
+  });
+
+  test("まだ始まっていないタスクは空", () => {
+    expect(historyWindow(every3, d("2026-04-30"), 30)).toEqual({ dueDates: [], nextTo: null });
+  });
+});
+
+describe("buildTaskHistory", () => {
+  const done = (catId: string, dueDate: string) =>
+    ({ id: `${catId}|${dueDate}`, catId, dueDate }) as unknown as TaskCompletion;
+  const a = CAT_A as CatId;
+  const b = CAT_B as CatId;
+
+  test("予定日 × 猫ごとに、完了か null を持つ", () => {
+    const completion = done(CAT_B, "2026-05-04");
+    expect(buildTaskHistory([d("2026-05-04"), d("2026-05-01")], [a, b], [completion])).toEqual([
+      { dueDate: "2026-05-04", catId: CAT_A, completion: null },
+      { dueDate: "2026-05-04", catId: CAT_B, completion },
+      { dueDate: "2026-05-01", catId: CAT_A, completion: null },
+      { dueDate: "2026-05-01", catId: CAT_B, completion: null },
+    ]);
+  });
+
+  test("対象から外した猫の完了も、日付順の位置に残る", () => {
+    const completion = done(CAT_B, "2026-05-04");
+    expect(buildTaskHistory([d("2026-05-07"), d("2026-05-01")], [a], [completion])).toEqual([
+      { dueDate: "2026-05-07", catId: CAT_A, completion: null },
+      { dueDate: "2026-05-04", catId: CAT_B, completion },
+      { dueDate: "2026-05-01", catId: CAT_A, completion: null },
+    ]);
+  });
+});
+
+describe("parseTaskHistoryQuery", () => {
+  test("limit はクエリ文字列から数にする", () => {
+    expect(parseTaskHistoryQuery({ to: "2026-05-01", limit: "30" })._unsafeUnwrap()).toEqual({
+      to: "2026-05-01",
+      limit: 30,
+    });
+  });
+
+  test("欠け、範囲外、実在しない日は validation_error", () => {
+    for (const input of [
+      { to: undefined, limit: "30" },
+      { to: "2026-05-01", limit: undefined },
+      { to: "2026-05-01", limit: "0" },
+      { to: "2026-05-01", limit: "101" },
+      { to: "2026-02-30", limit: "30" },
+    ]) {
+      expect(parseTaskHistoryQuery(input)._unsafeUnwrapErr().type).toBe("validation_error");
+    }
   });
 });
 
