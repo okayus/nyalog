@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_THEME_COLOR } from "../../../worker/domain/cat";
 import type { TaskHistoryEntry } from "../../api";
 import { completionLabel, dayLabel, groupByMonth, monthLabel } from "../task-history-display";
 
 function mkEntry(dueDate: string, catId: string): TaskHistoryEntry {
-  return { dueDate, cat: { id: catId, name: catId, themeColor: "gray" }, completion: null };
+  const cat = { id: catId, name: catId, themeColor: DEFAULT_THEME_COLOR };
+  return { dueDate, cat, completion: null };
 }
 
 describe("groupByMonth", () => {
