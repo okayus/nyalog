@@ -1121,8 +1121,20 @@
 
   .task-card-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
     justify-content: flex-end;
+  }
+
+  /* 4 つのボタンが 360px 幅の端末でも 1 行に収まる幅。 */
+  .task-card-actions > button {
+    padding-inline: var(--space-3);
+  }
+
+  .task-archive > summary {
+    padding-block: var(--space-3);
+    font-weight: 600;
+    cursor: pointer;
   }
 
   :is(.task-today-list, .task-history-list) > .task-card {

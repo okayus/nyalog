@@ -195,6 +195,7 @@ type UpdateTaskInput = {
   title?: string;
   endDate?: string | null;
   notes?: string | null;
+  archived?: boolean;
   catIds?: string[];
 };
 

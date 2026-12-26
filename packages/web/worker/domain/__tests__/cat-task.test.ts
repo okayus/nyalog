@@ -7,6 +7,7 @@ import {
   enumerateDueDates,
   historyWindow,
   isDueOn,
+  nextArchivedAt,
   parseCreateCatTask,
   parseUpdateCatTask,
   parseCreateCompletion,
@@ -187,6 +188,20 @@ describe("enumerateDueDates", () => {
       { from: d("2026-05-01"), to: d("2026-05-07") },
     );
     expect(dates).toEqual(["2026-05-01", "2026-05-02", "2026-05-03"]);
+  });
+});
+
+describe("nextArchivedAt", () => {
+  const first = "2026-12-20T03:00:00.000Z";
+  const later = "2026-12-27T03:00:00.000Z";
+
+  test("アーカイブすると時刻が入り、戻すと消える", () => {
+    expect(nextArchivedAt(null, true, later)).toBe(later);
+    expect(nextArchivedAt(first, false, later)).toBeNull();
+  });
+
+  test("もう一度アーカイブしても最初の時刻のまま", () => {
+    expect(nextArchivedAt(first, true, later)).toBe(first);
   });
 });
 

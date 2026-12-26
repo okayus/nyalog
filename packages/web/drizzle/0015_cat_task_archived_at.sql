@@ -1,0 +1,1 @@
+ALTER TABLE `cat_tasks` ADD `archived_at` text;
