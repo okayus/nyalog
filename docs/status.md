@@ -32,7 +32,7 @@
 
 ## 完了済みフェーズ (詳細は PR / ADR)
 
-- 猫タスク (定期 todo): schema/domain/API [#61](https://github.com/okayus/nyalog/pull/61) + UI [#62](https://github.com/okayus/nyalog/pull/62)。月カレンダー・通知・週次はスコープ外
+- 猫タスク (定期 todo): schema/domain/API [#61](https://github.com/okayus/nyalog/pull/61) + UI [#62](https://github.com/okayus/nyalog/pull/62)。月カレンダー・通知・週次はスコープ外。タスクごとの履歴画面から、過去の予定日にも後からチェックを付けられる (2026-12-26)
 - 血液検査 Vision 解析 + 表示 UI: [ADR-007](./adr/007-blood-test-vision-analysis.md)、PR #45〜#60(Claude Vision 等への移行トリガーも ADR に記載)
 - 医療記録 (画像/PDF 添付、R2 + Worker proxy): [ADR-006](./adr/006-medical-records-r2.md)、PR #40〜#43
 - per-space 認可移行: [ADR-005](./adr/005-per-space-membership.md)、PR #34〜#37(D1 CASCADE 事故と復旧は Addendum)

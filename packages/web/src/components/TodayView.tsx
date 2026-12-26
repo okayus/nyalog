@@ -18,6 +18,7 @@ import {
   updateCat,
   updateToiletRecord,
 } from "../api";
+import { toHHMM, todayDateOnly } from "../local-date";
 import { withViewTransition } from "../view-transition";
 import { ConfirmButton } from "./ConfirmButton";
 import { ErrorText } from "./ErrorText";
@@ -68,13 +69,6 @@ function startOfTodayMs(): number {
   return d.getTime();
 }
 
-function toHHMM(iso: string): string {
-  const d = new Date(iso);
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
 function replaceHHMM(iso: string, hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
   const d = new Date(iso);
@@ -85,11 +79,6 @@ function replaceHHMM(iso: string, hhmm: string): string {
 function typeLabel(r: ToiletRecord): string {
   if (r.type === "urination") return "💧";
   return `💩 (${STOOL_LABEL[r.condition]})`;
-}
-
-function todayDateOnly(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function recurrenceLabel(r: Recurrence): string {

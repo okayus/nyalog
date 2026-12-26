@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, gte, inArray, isNull, lte, or, desc } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, or, desc } from "drizzle-orm";
 import { catTaskCats, catTaskCompletions, catTasks, cats } from "../db/schema";
 import { CatId } from "../domain/cat";
 import {
@@ -9,7 +9,9 @@ import {
   CatTaskRowSchema,
   DueItemSchema,
   TaskCompletionRowSchema,
+  buildTaskHistory,
   enumerateDueDates,
+  historyWindow,
   isDueOn,
   parseCatTaskId,
   parseCreateCatTask,
@@ -17,6 +19,7 @@ import {
   parseDateOnly,
   parseDueRange,
   parseTaskCompletionId,
+  parseTaskHistoryQuery,
   parseUpdateCatTask,
   recurrenceToColumns,
   rowToRecurrence,
@@ -344,6 +347,80 @@ export const catTaskRoutes = new Hono<Env>()
 
     const catLinks = await loadCatLinks(db, [idResult.value]);
     return c.json(buildTask(rows[0], catLinks.get(idResult.value) ?? []));
+  })
+  // 予定日と完了を新しい順に遡る。過去の未チェックを後から付ける画面が使う。
+  .get("/:id/history", async (c) => {
+    const memberSpaceIds = c.get("memberSpaceIds");
+    if (memberSpaceIds.length === 0) {
+      const { body, status } = errorResponse({ type: "not_found", id: c.req.param("id") ?? "" });
+      return c.json(body, status);
+    }
+
+    const idResult = parseCatTaskId(c.req.param("id") ?? "");
+    if (idResult.isErr()) {
+      const { body, status } = errorResponse(idResult.error);
+      return c.json(body, status);
+    }
+    const queryResult = parseTaskHistoryQuery({
+      to: c.req.query("to"),
+      limit: c.req.query("limit"),
+    });
+    if (queryResult.isErr()) {
+      const { body, status } = errorResponse(queryResult.error);
+      return c.json(body, status);
+    }
+    const { to, limit } = queryResult.value;
+
+    const db = drizzle(c.env.DB);
+    const rows = await db
+      .select()
+      .from(catTasks)
+      .where(and(eq(catTasks.id, idResult.value), inArray(catTasks.spaceId, memberSpaceIds)));
+    if (rows.length === 0) {
+      const { body, status } = errorResponse({ type: "not_found", id: idResult.value });
+      return c.json(body, status);
+    }
+    const task = CatTaskRowSchema.parse(rows[0]);
+    const { dueDates, nextTo } = historyWindow(
+      {
+        recurrence: rowToRecurrence(task.recurrenceType, task.recurrenceValue),
+        startDate: task.startDate,
+        endDate: task.endDate,
+      },
+      to,
+      limit,
+    );
+
+    // 完了の窓は (nextTo, to]。ページどうしが重ならず、予定に無い完了もどこかのページに出る。
+    const [catLinks, completionRows] = await Promise.all([
+      loadCatLinks(db, [task.id]),
+      db
+        .select()
+        .from(catTaskCompletions)
+        .where(
+          and(
+            eq(catTaskCompletions.taskId, task.id),
+            lte(catTaskCompletions.dueDate, to),
+            nextTo === null ? undefined : gt(catTaskCompletions.dueDate, nextTo),
+          ),
+        ),
+    ]);
+    const history = buildTaskHistory(
+      dueDates,
+      (catLinks.get(task.id) ?? []).map((id) => CatId.parse(id)),
+      completionRows.map((r) => TaskCompletionRowSchema.parse(r)),
+    );
+
+    const catRows = await db
+      .select({ id: cats.id, name: cats.name, themeColor: cats.themeColor })
+      .from(cats)
+      .where(inArray(cats.id, [...new Set(history.map((h) => h.catId))]));
+    const catMap = new Map(catRows.map((cat) => [cat.id, cat]));
+    const entries = history.flatMap(({ dueDate, catId, completion }) => {
+      const cat = catMap.get(catId);
+      return cat ? [{ dueDate, cat, completion }] : [];
+    });
+    return c.json({ entries, nextTo });
   })
   .post("/", async (c) => {
     const memberSpaceIds = c.get("memberSpaceIds");

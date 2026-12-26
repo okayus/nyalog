@@ -6,6 +6,7 @@ import { InviteView } from "./components/InviteView";
 import { SpaceInvitesView } from "./components/SpaceInvitesView";
 import { clearInviteLocation, readInviteToken } from "./invite-link";
 import { MedicalRecordsView } from "./components/MedicalRecordsView";
+import { TaskHistoryView } from "./components/TaskHistoryView";
 import { TasksView } from "./components/TasksView";
 import { TodayView } from "./components/TodayView";
 import { TokensView } from "./components/TokensView";
@@ -20,6 +21,7 @@ type View =
   | { kind: "medical"; catId: string; catName: string; themeColor: string }
   | { kind: "weight"; catId: string; catName: string; themeColor: string }
   | { kind: "tasks" }
+  | { kind: "task-history"; taskId: string; title: string }
   | { kind: "credentials" }
   | { kind: "invites" }
   | { kind: "tokens" };
@@ -40,6 +42,8 @@ function pageTitle(auth: AuthState, view: View, onInvitePage: boolean): string {
       return "今日 | nyalog";
     case "tasks":
       return "タスク管理 | nyalog";
+    case "task-history":
+      return `${view.title} の履歴 | nyalog`;
     case "credentials":
       return "パスキー管理 | nyalog";
     case "invites":
@@ -228,7 +232,21 @@ export function App() {
           <VetCalendar />
         </>
       ) : null}
-      {view.kind === "tasks" ? <TasksView onBack={() => goTo({ kind: "today" })} /> : null}
+      {view.kind === "tasks" ? (
+        <TasksView
+          onBack={() => goTo({ kind: "today" })}
+          onOpenHistory={(task) =>
+            goTo({ kind: "task-history", taskId: task.id, title: task.title })
+          }
+        />
+      ) : null}
+      {view.kind === "task-history" ? (
+        <TaskHistoryView
+          taskId={view.taskId}
+          title={view.title}
+          onBack={() => goTo({ kind: "tasks" })}
+        />
+      ) : null}
       {view.kind === "toilet" ? (
         <ToiletRecordView
           catId={view.catId}

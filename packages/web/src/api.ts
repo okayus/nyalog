@@ -218,12 +218,32 @@ export type TodayTaskItem = {
   } | null;
 };
 
+export type TaskHistoryEntry = {
+  dueDate: string;
+  cat: TodayTaskItem["cat"];
+  completion: TodayTaskItem["completion"];
+};
+
+export type TaskHistoryPage = {
+  entries: TaskHistoryEntry[];
+  // 続きを読むときの to。null なら最後のページ。
+  nextTo: string | null;
+};
+
 export function listTasks(): Promise<Result<CatTask[], ApiError>> {
   return request<CatTask[]>("/api/tasks");
 }
 
 export function listTodayTasks(date: string): Promise<Result<TodayTaskItem[], ApiError>> {
   return request<TodayTaskItem[]>(`/api/tasks/today?date=${encodeURIComponent(date)}`);
+}
+
+export function listTaskHistory(
+  taskId: string,
+  window: { to: string; limit: number },
+): Promise<Result<TaskHistoryPage, ApiError>> {
+  const params = new URLSearchParams({ to: window.to, limit: String(window.limit) });
+  return request<TaskHistoryPage>(`/api/tasks/${taskId}/history?${params}`);
 }
 
 export function createTask(input: CreateTaskInput): Promise<Result<CatTask, ApiError>> {

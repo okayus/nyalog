@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import type { Cat } from "../../worker/domain/cat";
 import type { Recurrence } from "../../worker/domain/cat-task";
 import { type CatTask, createTask, deleteTask, listCats, listTasks, updateTask } from "../api";
+import { todayDateOnly } from "../local-date";
 import { withViewTransition } from "../view-transition";
 import { ConfirmButton } from "./ConfirmButton";
 import { ErrorText } from "./ErrorText";
 
-type Props = { onBack: () => void };
+type Props = { onBack: () => void; onOpenHistory: (task: CatTask) => void };
 
 type RecurrenceKind = "daily" | "interval_days" | "interval_months" | "once";
 
@@ -21,11 +22,6 @@ function recurrenceLabel(r: Recurrence): string {
     case "once":
       return "1回";
   }
-}
-
-function todayDateOnly(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function buildRecurrence(kind: RecurrenceKind, value: number): Recurrence {
@@ -45,7 +41,7 @@ function toggleId(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
-export function TasksView({ onBack }: Props) {
+export function TasksView({ onBack, onOpenHistory }: Props) {
   const [tasks, setTasks] = useState<CatTask[]>([]);
   const [cats, setCats] = useState<Cat[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -358,6 +354,13 @@ export function TasksView({ onBack }: Props) {
                   <small>対象: {task.catIds.map(catName).join(" / ")}</small>
                   {task.notes ? <p className="task-card-notes">{task.notes}</p> : null}
                   <div className="task-card-actions">
+                    <button
+                      type="button"
+                      aria-label={`${task.title} の履歴`}
+                      onClick={() => onOpenHistory(task)}
+                    >
+                      履歴
+                    </button>
                     <button type="button" aria-label="編集" onClick={() => startEdit(task)}>
                       ✏️
                     </button>
