@@ -323,6 +323,7 @@ export const catTasks = sqliteTable(
     startDate: text("start_date").notNull(),
     endDate: text("end_date"),
     notes: text("notes"),
+    archivedAt: text("archived_at"),
     createdBy: text("created_by").references(() => users.id),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),

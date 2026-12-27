@@ -94,6 +94,7 @@ export type CatTask = {
   startDate: DateOnly;
   endDate: DateOnly | null;
   notes: TaskNotes | null;
+  archivedAt: string | null;
   catIds: CatId[];
   createdBy: string | null;
   createdAt: string;
@@ -141,6 +142,7 @@ export const UpdateCatTaskSchema = z.object({
   title: TaskTitle.optional(),
   endDate: DateOnly.nullable().optional(),
   notes: TaskNotes.nullable().optional(),
+  archived: z.boolean().optional(),
   catIds: z.array(CatId).min(1).max(50).optional(),
 });
 export type UpdateCatTaskInput = z.infer<typeof UpdateCatTaskSchema>;
@@ -198,6 +200,7 @@ export const CatTaskRowSchema = z
     startDate: DateOnly,
     endDate: DateOnly.nullable(),
     notes: TaskNotes.nullable(),
+    archivedAt: z.string().nullable(),
     createdBy: z.string().nullable(),
     createdAt: z.string(),
     updatedAt: z.string(),
@@ -407,6 +410,18 @@ export function enumerateDueDates(
     if (isDueOn(task, d)) result.push(d);
   }
   return result;
+}
+
+// --- Archive ---
+
+// 履歴はアーカイブした日で止まる。もう一度アーカイブしたときに時刻が進むと、
+// 使っていない期間の予定日が未チェックとして並ぶので、最初の時刻を保つ。
+export function nextArchivedAt(
+  current: string | null,
+  archived: boolean,
+  now: string,
+): string | null {
+  return archived ? (current ?? now) : null;
 }
 
 // --- History ---

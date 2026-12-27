@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Cat } from "../../worker/domain/cat";
 import type { Recurrence } from "../../worker/domain/cat-task";
 import { type CatTask, createTask, deleteTask, listCats, listTasks, updateTask } from "../api";
-import { todayDateOnly } from "../local-date";
+import { toDateOnly, todayDateOnly } from "../local-date";
 import { withViewTransition } from "../view-transition";
 import { ConfirmButton } from "./ConfirmButton";
 import { ErrorText } from "./ErrorText";
@@ -39,6 +39,50 @@ function buildRecurrence(kind: RecurrenceKind, value: number): Recurrence {
 
 function toggleId(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+}
+
+type TaskCardBodyProps = {
+  task: CatTask;
+  catNames: string;
+  onOpenHistory: (task: CatTask) => void;
+  onDelete: (id: string) => void;
+  // 履歴と削除の間に並べるボタン
+  children: React.ReactNode;
+};
+
+function TaskCardBody({ task, catNames, onOpenHistory, onDelete, children }: TaskCardBodyProps) {
+  return (
+    <>
+      <div className="task-card-header">
+        <strong>{task.title}</strong>
+        <small>
+          {recurrenceLabel(task.recurrence)} ・ 開始 {task.startDate}
+          {task.endDate ? ` 〜 ${task.endDate}` : ""}
+          {task.archivedAt ? ` ・ アーカイブ ${toDateOnly(new Date(task.archivedAt))}` : ""}
+        </small>
+      </div>
+      <small>対象: {catNames}</small>
+      {task.notes ? <p className="task-card-notes">{task.notes}</p> : null}
+      <div className="task-card-actions">
+        <button
+          type="button"
+          aria-label={`${task.title} の履歴`}
+          onClick={() => onOpenHistory(task)}
+        >
+          履歴
+        </button>
+        {children}
+        <ConfirmButton
+          popoverId={`del-task-${task.id}`}
+          triggerLabel="🗑️"
+          triggerAriaLabel="タスクを削除"
+          message="このタスクを削除しますか？ 完了履歴も消えます。"
+          confirmLabel="削除する"
+          onConfirm={() => onDelete(task.id)}
+        />
+      </div>
+    </>
+  );
 }
 
 export function TasksView({ onBack, onOpenHistory }: Props) {
@@ -146,6 +190,19 @@ export function TasksView({ onBack, onOpenHistory }: Props) {
     });
   }
 
+  async function handleArchive(id: string, archived: boolean) {
+    setError(null);
+    const result = await updateTask(id, { archived });
+    if (result.isErr()) {
+      setError(result.error.message);
+      return;
+    }
+    const updated = result.value;
+    withViewTransition(() => {
+      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    });
+  }
+
   async function handleDelete(id: string) {
     setError(null);
     const result = await deleteTask(id);
@@ -158,7 +215,10 @@ export function TasksView({ onBack, onOpenHistory }: Props) {
     });
   }
 
-  const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? id;
+  const catNames = (task: CatTask) =>
+    task.catIds.map((id) => cats.find((c) => c.id === id)?.name ?? id).join(" / ");
+  const activeTasks = tasks.filter((t) => !t.archivedAt);
+  const archivedTasks = tasks.filter((t) => t.archivedAt);
 
   return (
     <section>
@@ -289,11 +349,11 @@ export function TasksView({ onBack, onOpenHistory }: Props) {
       </form>
 
       <h3>登録済みタスク</h3>
-      {tasks.length === 0 ? (
-        <p>タスクはまだありません</p>
+      {activeTasks.length === 0 ? (
+        <p>タスクはありません</p>
       ) : (
         <ul className="task-list">
-          {tasks.map((task) => (
+          {activeTasks.map((task) => (
             <li key={task.id} className="task-card">
               {editingId === task.id ? (
                 <form onSubmit={(e) => handleSaveEdit(e, task.id)} className="task-form">
@@ -343,42 +403,54 @@ export function TasksView({ onBack, onOpenHistory }: Props) {
                   </button>
                 </form>
               ) : (
-                <>
-                  <div className="task-card-header">
-                    <strong>{task.title}</strong>
-                    <small>
-                      {recurrenceLabel(task.recurrence)} ・ 開始 {task.startDate}
-                      {task.endDate ? ` 〜 ${task.endDate}` : ""}
-                    </small>
-                  </div>
-                  <small>対象: {task.catIds.map(catName).join(" / ")}</small>
-                  {task.notes ? <p className="task-card-notes">{task.notes}</p> : null}
-                  <div className="task-card-actions">
-                    <button
-                      type="button"
-                      aria-label={`${task.title} の履歴`}
-                      onClick={() => onOpenHistory(task)}
-                    >
-                      履歴
-                    </button>
-                    <button type="button" aria-label="編集" onClick={() => startEdit(task)}>
-                      ✏️
-                    </button>
-                    <ConfirmButton
-                      popoverId={`del-task-${task.id}`}
-                      triggerLabel="🗑️"
-                      triggerAriaLabel="タスクを削除"
-                      message="このタスクを削除しますか？ 完了履歴も消えます。"
-                      confirmLabel="削除する"
-                      onConfirm={() => handleDelete(task.id)}
-                    />
-                  </div>
-                </>
+                <TaskCardBody
+                  task={task}
+                  catNames={catNames(task)}
+                  onOpenHistory={onOpenHistory}
+                  onDelete={handleDelete}
+                >
+                  <button type="button" aria-label="編集" onClick={() => startEdit(task)}>
+                    ✏️
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`${task.title} をアーカイブ`}
+                    onClick={() => handleArchive(task.id, true)}
+                  >
+                    アーカイブ
+                  </button>
+                </TaskCardBody>
               )}
             </li>
           ))}
         </ul>
       )}
+
+      {archivedTasks.length > 0 ? (
+        <details className="task-archive">
+          <summary>アーカイブ済み ({archivedTasks.length})</summary>
+          <ul className="task-list">
+            {archivedTasks.map((task) => (
+              <li key={task.id} className="task-card">
+                <TaskCardBody
+                  task={task}
+                  catNames={catNames(task)}
+                  onOpenHistory={onOpenHistory}
+                  onDelete={handleDelete}
+                >
+                  <button
+                    type="button"
+                    aria-label={`${task.title} を元に戻す`}
+                    onClick={() => handleArchive(task.id, false)}
+                  >
+                    戻す
+                  </button>
+                </TaskCardBody>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </section>
   );
 }

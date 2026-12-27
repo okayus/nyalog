@@ -52,7 +52,7 @@ nyalog に利用者の代わりに書く機械（いまは ochanoma）向けの�
 
 - 時刻（`timestamp`、`completedAt`）は RFC 3339。オフセット付きで送ってよい。未来は 60 秒まで。保存と応答は UTC の `Z` 表記（ミリ秒付き）に正規化する
 - `dueDate`、`from`、`to` は `YYYY-MM-DD`。実在しない日は 400
-- `GET /api/tasks/due` は `from` と `to` が両方必須、`from <= to`、両端含めて 62 日まで。並びは dueDate、taskId、catId
+- `GET /api/tasks/due` は `from` と `to` が両方必須、`from <= to`、両端含めて 62 日まで。並びは dueDate、taskId、catId。アーカイブしたタスクは、過去の予定日も含めて出ない
 - `GET /api/cats/{catId}/toilet-records` の `since` は RFC 3339（オフセット付き可）で、その時刻を含む以降を返す。クエリの `+` は空白に読まれて 400 になるので、`%2B` にエンコードするか UTC の `Z` で送る。`limit` は 1〜500、`offset` は `limit` と一緒にだけ使える。どれも省けば全件。並びは timestamp の新しい順（同時刻は id の降順）
 - `type: both` は無い。排尿と排便を 1 件ずつ送る。取り消しも 2 件とも消す
 - `DELETE` は 200 `{}`。無い id は 404（既に消えているなら成功として扱ってよい）
@@ -97,5 +97,6 @@ Draft-07。zod の `.refine`（未来の拒否、期間上限）と `.transform`
 
 ## 変更履歴
 
+- 2026-12-27 `GET /api/tasks/due` は、アーカイブしたタスクを返さない。消したタスクと同じ見え方で、schema は変わらない
 - 2026-11-22 `toilet:read` と `GET /api/cats/{catId}/toilet-records` を足し、scope を発行時に選ぶようにした（ADR-009 Addendum）。2026-11-20 までに発行したトークンは `toilet:read` を持たない
 - 2026-10-30 初版（ADR-009）。PAT、`Idempotency-Key`、`GET /api/tasks/due`、timestamp の正規化

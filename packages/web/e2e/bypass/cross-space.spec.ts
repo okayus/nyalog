@@ -45,7 +45,7 @@ test("cross-space toilet records under foreign cat are 404", async ({ page }) =>
   expect(del.status()).toBe(404);
 });
 
-test("cross-space task history and completions are 404", async ({ page }) => {
+test("cross-space task history, completions and archiving are 404", async ({ page }) => {
   await page.goto("/");
 
   const history = await page.request.get(
@@ -57,4 +57,9 @@ test("cross-space task history and completions are 404", async ({ page }) => {
     data: { catId: OTHER_CAT_ID, dueDate: "2026-04-22", completedAt: "2026-04-22T00:00:00Z" },
   });
   expect(complete.status()).toBe(404);
+
+  const archive = await page.request.put(`/api/tasks/${OTHER_TASK_ID}`, {
+    data: { archived: true },
+  });
+  expect(archive.status()).toBe(404);
 });

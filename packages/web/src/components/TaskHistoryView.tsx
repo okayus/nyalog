@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { type TaskHistoryEntry, completeTask, listTaskHistory, uncompleteTask } from "../api";
-import { todayDateOnly } from "../local-date";
+import {
+  type CatTask,
+  type TaskHistoryEntry,
+  completeTask,
+  listTaskHistory,
+  uncompleteTask,
+} from "../api";
+import { toDateOnly, todayDateOnly } from "../local-date";
 import { ErrorText } from "./ErrorText";
 import { completionLabel, dayLabel, groupByMonth, monthLabel } from "./task-history-display";
 
-type Props = { taskId: string; title: string; onBack: () => void };
+type Props = { task: CatTask; onBack: () => void };
 
 // 1 ページぶんの予定日の数。毎日のタスクで 1 か月、3 日ごとのタスクで 3 か月。
 const PAGE_SIZE = 30;
@@ -13,7 +19,7 @@ function entryKey(entry: TaskHistoryEntry): string {
   return `${entry.dueDate}|${entry.cat.id}`;
 }
 
-export function TaskHistoryView({ taskId, title, onBack }: Props) {
+export function TaskHistoryView({ task, onBack }: Props) {
   const [entries, setEntries] = useState<TaskHistoryEntry[]>([]);
   const [nextTo, setNextTo] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -25,8 +31,10 @@ export function TaskHistoryView({ taskId, title, onBack }: Props) {
 
   useEffect(() => {
     let cancelled = false;
+    // アーカイブした後の予定日は、やらなくて当然なので未チェックとして並べない。
+    const to = task.archivedAt ? toDateOnly(new Date(task.archivedAt)) : todayDateOnly();
     (async () => {
-      const result = await listTaskHistory(taskId, { to: todayDateOnly(), limit: PAGE_SIZE });
+      const result = await listTaskHistory(task.id, { to, limit: PAGE_SIZE });
       if (cancelled) return;
       setLoading(false);
       if (result.isErr()) {
@@ -39,12 +47,12 @@ export function TaskHistoryView({ taskId, title, onBack }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [taskId]);
+  }, [task]);
 
   async function handleLoadMore(to: string) {
     setError(null);
     setLoading(true);
-    const result = await listTaskHistory(taskId, { to, limit: PAGE_SIZE });
+    const result = await listTaskHistory(task.id, { to, limit: PAGE_SIZE });
     setLoading(false);
     if (result.isErr()) {
       setError(result.error.message);
@@ -73,7 +81,7 @@ export function TaskHistoryView({ taskId, title, onBack }: Props) {
     setError(null);
     setBusy(key, true);
     // 実際にやった時刻は分からないので、チェックを付けた時刻を残す。
-    const result = await completeTask(taskId, {
+    const result = await completeTask(task.id, {
       catId: entry.cat.id,
       dueDate: entry.dueDate,
       completedAt: new Date().toISOString(),
@@ -91,7 +99,7 @@ export function TaskHistoryView({ taskId, title, onBack }: Props) {
     const key = entryKey(entry);
     setError(null);
     setBusy(key, true);
-    const result = await uncompleteTask(taskId, entry.completion.id);
+    const result = await uncompleteTask(task.id, entry.completion.id);
     setBusy(key, false);
     if (result.isErr()) {
       setError(result.error.message);
@@ -120,7 +128,7 @@ export function TaskHistoryView({ taskId, title, onBack }: Props) {
     <section>
       <header className="section-header">
         <h2 tabIndex={-1} data-view-heading>
-          {title} の履歴
+          {task.title} の履歴
         </h2>
         <button type="button" className="link-button" onClick={onBack}>
           ← 戻る

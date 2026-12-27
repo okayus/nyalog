@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type AuthUser, authApi } from "./api";
+import { type AuthUser, type CatTask, authApi } from "./api";
 import { AuthView } from "./components/AuthView";
 import { CredentialsView } from "./components/CredentialsView";
 import { InviteView } from "./components/InviteView";
@@ -21,7 +21,7 @@ type View =
   | { kind: "medical"; catId: string; catName: string; themeColor: string }
   | { kind: "weight"; catId: string; catName: string; themeColor: string }
   | { kind: "tasks" }
-  | { kind: "task-history"; taskId: string; title: string }
+  | { kind: "task-history"; task: CatTask }
   | { kind: "credentials" }
   | { kind: "invites" }
   | { kind: "tokens" };
@@ -43,7 +43,7 @@ function pageTitle(auth: AuthState, view: View, onInvitePage: boolean): string {
     case "tasks":
       return "タスク管理 | nyalog";
     case "task-history":
-      return `${view.title} の履歴 | nyalog`;
+      return `${view.task.title} の履歴 | nyalog`;
     case "credentials":
       return "パスキー管理 | nyalog";
     case "invites":
@@ -235,17 +235,11 @@ export function App() {
       {view.kind === "tasks" ? (
         <TasksView
           onBack={() => goTo({ kind: "today" })}
-          onOpenHistory={(task) =>
-            goTo({ kind: "task-history", taskId: task.id, title: task.title })
-          }
+          onOpenHistory={(task) => goTo({ kind: "task-history", task })}
         />
       ) : null}
       {view.kind === "task-history" ? (
-        <TaskHistoryView
-          taskId={view.taskId}
-          title={view.title}
-          onBack={() => goTo({ kind: "tasks" })}
-        />
+        <TaskHistoryView task={view.task} onBack={() => goTo({ kind: "tasks" })} />
       ) : null}
       {view.kind === "toilet" ? (
         <ToiletRecordView

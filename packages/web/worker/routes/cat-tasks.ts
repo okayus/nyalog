@@ -13,6 +13,7 @@ import {
   enumerateDueDates,
   historyWindow,
   isDueOn,
+  nextArchivedAt,
   parseCatTaskId,
   parseCreateCatTask,
   parseCreateCompletion,
@@ -68,6 +69,7 @@ function buildTask(row: typeof catTasks.$inferSelect, catIds: string[]): CatTask
     startDate: parsed.startDate,
     endDate: parsed.endDate,
     notes: parsed.notes,
+    archivedAt: parsed.archivedAt,
     catIds: catIds.map((id) => CatId.parse(id)),
     createdBy: parsed.createdBy,
     createdAt: parsed.createdAt,
@@ -159,6 +161,7 @@ export const catTaskRoutes = new Hono<Env>()
       .where(
         and(
           inArray(catTasks.spaceId, memberSpaceIds),
+          isNull(catTasks.archivedAt),
           lte(catTasks.startDate, today),
           or(isNull(catTasks.endDate), gte(catTasks.endDate, today)),
         ),
@@ -250,6 +253,7 @@ export const catTaskRoutes = new Hono<Env>()
       .where(
         and(
           inArray(catTasks.spaceId, memberSpaceIds),
+          isNull(catTasks.archivedAt),
           lte(catTasks.startDate, to),
           or(isNull(catTasks.endDate), gte(catTasks.endDate, from)),
         ),
@@ -505,10 +509,14 @@ export const catTaskRoutes = new Hono<Env>()
       }
     }
 
-    const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    const now = new Date().toISOString();
+    const updates: Record<string, unknown> = { updatedAt: now };
     if (input.title !== undefined) updates.title = input.title;
     if (input.endDate !== undefined) updates.endDate = input.endDate;
     if (input.notes !== undefined) updates.notes = input.notes;
+    if (input.archived !== undefined) {
+      updates.archivedAt = nextArchivedAt(existing[0].archivedAt, input.archived, now);
+    }
 
     await db.update(catTasks).set(updates).where(eq(catTasks.id, idResult.value));
 
